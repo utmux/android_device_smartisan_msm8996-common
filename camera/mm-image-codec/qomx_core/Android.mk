@@ -10,8 +10,8 @@ LOCAL_MODULE_TAGS := optional
 LOCAL_CFLAGS := -Werror \
                    -g -O0
 
-LOCAL_C_INCLUDES := frameworks/native/include/media/openmax \
-                    $(LOCAL_PATH)/../qexif
+LOCAL_C_INCLUDES := $(LOCAL_PATH)/../qexif
+LOCAL_HEADER_LIBRARIES := libutils_headers media_plugin_headers
 
 LOCAL_INC_FILES := qomx_core.h \
                    QOMX_JpegExtensions.h
