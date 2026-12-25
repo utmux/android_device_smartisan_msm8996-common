@@ -21,26 +21,24 @@ import android.hardware.input.InputManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
-import android.os.RemoteException;
 import android.os.SystemClock;
 import android.os.Vibrator;
-import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
-import android.view.WindowManagerGlobal;
 
 import com.android.internal.os.DeviceKeyHandler;
+import com.android.internal.util.ScreenshotHelper;
 
-import mokee.providers.MKSettings;
+import lineageos.providers.LineageSettings;
 
-import org.mokee.internal.util.FileUtils;
+import org.lineageos.internal.util.FileUtils;
 
 public class KeyHandler implements DeviceKeyHandler {
 
-    private static final String TAG = "KeyHandler";
+    private final ScreenshotHelper screenshotHelper;
 
     private static final int KEY_HOME_TOUCH_FPC = 0;
     private static final int KEY_HOME_TOUCH_GOODIX = 1;
@@ -97,6 +95,7 @@ public class KeyHandler implements DeviceKeyHandler {
 
     public KeyHandler(Context context) {
         this.context = context;
+        this.screenshotHelper = new ScreenshotHelper(context);
         this.pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         vibrator = context.getSystemService(Vibrator.class);
         if (vibrator == null || !vibrator.hasVibrator()) {
@@ -328,8 +327,8 @@ public class KeyHandler implements DeviceKeyHandler {
             return;
         }
 
-        final boolean enabled = MKSettings.System.getInt(context.getContentResolver(),
-                MKSettings.System.TOUCHSCREEN_GESTURE_HAPTIC_FEEDBACK, 1) != 0;
+        final boolean enabled = LineageSettings.System.getInt(context.getContentResolver(),
+                LineageSettings.System.TOUCHSCREEN_GESTURE_HAPTIC_FEEDBACK, 1) != 0;
         if (enabled) {
             vibrator.vibrate(50);
         }
@@ -340,11 +339,9 @@ public class KeyHandler implements DeviceKeyHandler {
                 ? WindowManager.TAKE_SCREENSHOT_SELECTED_REGION
                 : WindowManager.TAKE_SCREENSHOT_FULLSCREEN;
 
-        try {
-            WindowManagerGlobal.getWindowManagerService().takeScreenshot(type);
-        } catch (RemoteException e) {
-            Log.e(TAG, "Error while trying to takeScreenshot.", e);
-        }
+        // This device key handler has no window token or per-display bar visibility.
+        // In Q, false selects the neutral SystemUI animation, not the captured content.
+        screenshotHelper.takeScreenshot(type, false, false, handler, null);
     }
 
     private class KeyInfo {
