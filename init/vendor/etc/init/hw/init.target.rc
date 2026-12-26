@@ -55,6 +55,11 @@ on post-fs-data
     mkdir /persist/data/sfs 0700 system system
     mkdir /persist/data/tz 0700 system system
     mkdir /persist/qti_fp 0700 system system
+    # SSC nodes and persist must be ready before the real sensor daemon/HAL.
+    # Native init starts the service rather than the legacy shell ctl.start.
+    wait /dev/sensors 5
+    exec_start sensor-sh
+    start sensors
     mkdir /data/misc/dts 0770 media audio
     mkdir /data/misc/seemp 0700 system system
     mkdir /data/usf 0700 system system

@@ -27,7 +27,7 @@
 #
 
 #
-# Function to start sensors for SSC enabled platforms
+# Prepare existing persist ownership for the SSC daemon (started by init)
 #
 start_sensors()
 {
@@ -36,7 +36,6 @@ start_sensors()
         chmod -h 664 /persist/sensors/sensors_settings
         mkdir -p /persist/sensors/registry/registry
         chown -h system.root /persist/sensors/sensors_settings
-        start sensors
     fi
 }
 
