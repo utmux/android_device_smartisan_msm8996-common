@@ -1,0 +1,2 @@
+# Legacy Smartisan QSEE daemon and hardware TEE HALs use this exact name.
+sys.listeners.registered u:object_r:vendor_tee_listener_prop:s0 exact string
