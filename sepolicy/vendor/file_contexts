@@ -8,3 +8,6 @@
 /(vendor|system/vendor)/bin/hw/vendor\.lineage\.touch@1\.0-service\.smartisan u:object_r:hal_lineage_touch_default_exec:s0
 /(vendor|system/vendor)/bin/hw/android\.hardware\.biometrics\.fingerprint@2\.0-service\.smartisan u:object_r:hal_fingerprint_default_exec:s0
 /(vendor|system/vendor)/bin/ifaad u:object_r:ifaad_exec:s0
+
+# Legacy Smartisan camera daemon/HAL socket and private data directory.
+/data/vendor/qcam(/.*)? u:object_r:vendor_camera_data_file:s0
