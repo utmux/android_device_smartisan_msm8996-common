@@ -1,0 +1,2 @@
+# Legacy root-started time daemon calls setgid and setuid before retaining SYS_TIME.
+allow time_daemon self:capability { setgid setuid };
