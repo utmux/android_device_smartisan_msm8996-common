@@ -245,6 +245,11 @@ function configure_zram_parameters() {
             # Use 2GiB on non-Go devices with more than 4GiB RAM.
             # Retain the original smaller-device sizes.
             if [ $MemTotal -gt 4194304 ] && [ "$low_ram" != "true" ]; then
+                # Select LZ4 only when the running kernel advertises it, before
+                # disksize initializes the compressor. Keep LZO on older kernels.
+                if grep -qw lz4 /sys/block/zram0/comp_algorithm; then
+                    echo lz4 > /sys/block/zram0/comp_algorithm
+                fi
                 echo 2147483648 > /sys/block/zram0/disksize
             elif [ $MemTotal -gt 3145728 ]; then
                 echo 1073741824 > /sys/block/zram0/disksize
