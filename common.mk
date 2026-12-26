@@ -237,6 +237,9 @@ PRODUCT_PACKAGES += \
     android.hidl.manager@1.0 \
     android.hidl.manager@1.0-java
 
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/legacy-hidl-manager.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/permissions/legacy-hidl-manager.xml
+
 # Input
 PRODUCT_PACKAGES += \
     KeyHandlerSmartisan
