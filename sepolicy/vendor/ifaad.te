@@ -1,0 +1,13 @@
+type ifaad, domain;
+type ifaad_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(ifaad)
+
+type ifaad_service, service_manager_type;
+binder_use(ifaad)
+add_service(ifaad, ifaad_service)
+
+# The existing IFAA TA uses the Qualcomm TEE and ION.
+allow ifaad tee_device:chr_file rw_file_perms;
+allow ifaad ion_device:chr_file r_file_perms;
+r_dir_file(ifaad, firmware_file)
+get_prop(ifaad, vendor_tee_listener_prop)

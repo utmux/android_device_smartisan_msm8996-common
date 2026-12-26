@@ -2,3 +2,9 @@
 /firmware       -d      u:object_r:firmware_file:s0
 /bt_firmware    -d      u:object_r:bt_firmware_file:s0
 /tombstones     -l      u:object_r:rootfs:s0
+
+# Device-specific HIDL service executables (not the generic vendor_file type).
+/(vendor|system/vendor)/bin/hw/android\.hardware\.light@2\.0-service\.smartisan u:object_r:hal_light_default_exec:s0
+/(vendor|system/vendor)/bin/hw/vendor\.lineage\.touch@1\.0-service\.smartisan u:object_r:hal_lineage_touch_default_exec:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.biometrics\.fingerprint@2\.0-service\.smartisan u:object_r:hal_fingerprint_default_exec:s0
+/(vendor|system/vendor)/bin/ifaad u:object_r:ifaad_exec:s0
