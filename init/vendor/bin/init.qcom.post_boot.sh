@@ -230,8 +230,9 @@ function configure_zram_parameters() {
     # Zram disk - 75% for Go devices.
     # For 512MB Go device, size = 384MB
     # For 1GB Go device, size = 768MB
-    # For >3GB Non-Go device, size = 1GB
-    # For <=3GB Non-Go device, size = 512MB
+    # For >4GiB Non-Go device, size = 2GiB
+    # For >3GiB remaining devices, size = 1GiB
+    # For <=3GiB remaining devices, size = 512MiB
     # And enable lz4 zram compression for Go devices
     if [ -f /sys/block/zram0/disksize ]; then
         if [ $MemTotal -le 524288 ] && [ "$low_ram" == "true" ]; then
@@ -241,9 +242,11 @@ function configure_zram_parameters() {
             echo lz4 > /sys/block/zram0/comp_algorithm
             echo 805306368 > /sys/block/zram0/disksize
         else
-            # Set Zram disk size to 512MB for <=3GB
-            # and 1GB for >3GB Non-Go targets.
-            if [ $MemTotal -gt 3145728 ]; then
+            # Use 2GiB on non-Go devices with more than 4GiB RAM.
+            # Retain the original smaller-device sizes.
+            if [ $MemTotal -gt 4194304 ] && [ "$low_ram" != "true" ]; then
+                echo 2147483648 > /sys/block/zram0/disksize
+            elif [ $MemTotal -gt 3145728 ]; then
                 echo 1073741824 > /sys/block/zram0/disksize
             else
                 echo 536870912 > /sys/block/zram0/disksize
