@@ -298,3 +298,6 @@
 
 # Kmsg device
 /dev/kmsg                                               0620   root       system
+
+# OEM FPC navigation opens only uinput as uid system; retain the uhid group.
+/dev/uinput               0660   system     uhid
