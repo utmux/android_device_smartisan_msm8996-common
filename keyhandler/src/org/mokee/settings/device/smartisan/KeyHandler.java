@@ -69,7 +69,7 @@ public class KeyHandler implements DeviceKeyHandler {
     private Vibrator vibrator;
     private PowerManager pm;
 
-    private long lastHomeTouchMillis = 0;
+    private final HomeTouchGuard homeTouchGuard = new HomeTouchGuard();
 
     private boolean ongoingPowerLongPress = false;
     private boolean pendingLeftSingleTap = false;
@@ -106,6 +106,7 @@ public class KeyHandler implements DeviceKeyHandler {
     public KeyEvent handleKeyEvent(KeyEvent event) {
         boolean handled = false;
         handled = handleHomePressKeyEvent(event) || handled;
+        handled = handleFpcBackKeyEvent(event) || handled;
         handled = handleLeftKeyEvent(event) || handled;
         handled = handleRightKeyEvent(event) || handled;
         return handled ? null : event;
@@ -116,6 +117,15 @@ public class KeyHandler implements DeviceKeyHandler {
 
         if (!keyHomePress.match(event)) {
             return false;
+        }
+
+        // Record only the original mechanical HOME event, not injected keys.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_HOME) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                homeTouchGuard.homePressed(event.getEventTime());
+            } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                homeTouchGuard.homeReleased(event.getEventTime());
+            }
         }
 
         switch (event.getAction()) {
@@ -151,6 +161,25 @@ public class KeyHandler implements DeviceKeyHandler {
         }
 
         return true;
+    }
+
+    private boolean handleFpcBackKeyEvent(KeyEvent event) {
+        final KeyInfo touch = keys[KEY_HOME_TOUCH_FPC];
+        // Do not rewrite, defer, or intercept BACK from any other device.
+        // Check the current device name instead of caching a stale ID after HAL restart.
+        if (event.getKeyCode() != KeyEvent.KEYCODE_BACK || touch.scanCode == 0
+                || event.getScanCode() != touch.scanCode
+                || !touch.deviceName.equals(getDeviceName(event))) {
+            return false;
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            return homeTouchGuard.backDown(event.getDeviceId(), event.getDownTime(),
+                    event.getEventTime(), event.getRepeatCount());
+        }
+        if (event.getAction() == KeyEvent.ACTION_UP) {
+            return homeTouchGuard.backUp(event.getDeviceId(), event.getDownTime());
+        }
+        return false;
     }
 
     private boolean handleLeftKeyEvent(KeyEvent event) {
