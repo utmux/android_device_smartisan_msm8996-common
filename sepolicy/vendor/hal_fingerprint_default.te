@@ -1,0 +1,4 @@
+# The original FPC HAL starts its genuine fingerprint TA through QSEECom.
+# Only its HAL service domain needs the same TEE device access as other
+# platform TEE-backed HALs (keymaster, gatekeeper and the QTI fingerprint daemon).
+allow hal_fingerprint_default tee_device:chr_file rw_file_perms;
