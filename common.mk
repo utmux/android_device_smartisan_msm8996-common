@@ -293,7 +293,7 @@ PRODUCT_SOONG_NAMESPACES += vendor/nxp/opensource/pn5xx
 PRODUCT_PACKAGES += \
     vendor.nxp.hardware.nfc@1.0 \
     vendor.nxp.hardware.nfc@1.0-impl \
-    vendor.nxp.hardware.nfc@1.1-service
+    vendor.nxp.hardware.nfc@1.2-service
 
 PRODUCT_PACKAGES += \
     com.android.nfc_extras \
