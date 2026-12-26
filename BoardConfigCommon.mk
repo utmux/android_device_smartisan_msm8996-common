@@ -158,6 +158,9 @@ TARGET_ENABLE_MEDIADRM_64 := true
 
 # Filesystem
 TARGET_FS_CONFIG_GEN += $(COMMON_PATH)/config.fs
+# Android Q system-as-root is read-only when vendor init runs.
+BOARD_ROOT_EXTRA_FOLDERS += firmware bt_firmware dsp persist
+BOARD_ROOT_EXTRA_SYMLINKS += /data/tombstones:tombstones
 
 # GPS
 TARGET_NO_RPC := true
@@ -219,6 +222,7 @@ VENDOR_SECURITY_PATCH := 2018-04-05
 
 # SELinux
 include device/qcom/sepolicy-legacy-um/sepolicy.mk
+BOARD_SEPOLICY_DIRS += $(COMMON_PATH)/sepolicy/vendor
 
 # Shims
 TARGET_LD_SHIM_LIBS += /vendor/lib/libmmcamera_ppeiscore.so|/vendor/lib/libshim_camera.so

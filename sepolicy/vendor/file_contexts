@@ -1,0 +1,4 @@
+# Legacy non-HLOS mountpoints built into the read-only Q root.
+/firmware       -d      u:object_r:firmware_file:s0
+/bt_firmware    -d      u:object_r:bt_firmware_file:s0
+/tombstones     -l      u:object_r:rootfs:s0
