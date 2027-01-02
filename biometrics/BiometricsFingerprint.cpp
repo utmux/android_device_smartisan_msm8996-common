@@ -25,6 +25,8 @@
 #include <hardware/fingerprint.h>
 #endif
 #include "BiometricsFingerprint.h"
+#include "LegacyEnumeration.h"
+#include "FingerprintStorage.h"
 
 #include <inttypes.h>
 #include <unistd.h>
@@ -162,8 +164,31 @@ Return<uint64_t> BiometricsFingerprint::preEnroll()  {
     return mDevice->pre_enroll(mDevice);
 }
 
+void BiometricsFingerprint::reportStorageError() {
+    sp<IBiometricsFingerprintClientCallback> callback;
+    {
+        std::lock_guard<std::mutex> lock(mClientCallbackMutex);
+        callback = mClientCallback;
+    }
+    if (callback) {
+        const auto result = callback->onError(reinterpret_cast<uint64_t>(mDevice),
+                FingerprintError::ERROR_UNABLE_TO_PROCESS, 0);
+        if (!result.isOk()) ALOGE("failed to report fingerprint storage error");
+    }
+}
+
+bool BiometricsFingerprint::activeGroupMatches(uint32_t gid) {
+    std::lock_guard<std::mutex> lock(mClientCallbackMutex);
+    return mActiveGroupValid && mActiveGid == gid;
+}
+
 Return<RequestStatus> BiometricsFingerprint::enroll(const hidl_array<uint8_t, 69>& hat,
         uint32_t gid, uint32_t timeoutSec) {
+    if (!mDevice || !mDevice->enroll) return RequestStatus::SYS_EIO;
+    if (!activeGroupMatches(gid)) {
+        reportStorageError();
+        return RequestStatus::SYS_EINVAL;
+    }
     const hw_auth_token_t* authToken =
         reinterpret_cast<const hw_auth_token_t*>(hat.data());
     return ErrorFilter(mDevice->enroll(mDevice, authToken, gid, timeoutSec));
@@ -174,6 +199,11 @@ Return<RequestStatus> BiometricsFingerprint::postEnroll() {
 }
 
 Return<uint64_t> BiometricsFingerprint::getAuthenticatorId() {
+    {
+        std::lock_guard<std::mutex> lock(mClientCallbackMutex);
+        if (!mActiveGroupValid) return 0;
+    }
+    if (!mDevice || !mDevice->get_authenticator_id) return 0;
     return mDevice->get_authenticator_id(mDevice);
 }
 
@@ -187,46 +217,94 @@ typedef int (*enumerate_2_0)(struct fingerprint_device *dev, fingerprint_finger_
         uint32_t *max_size);
 
 Return<RequestStatus> BiometricsFingerprint::enumerate()  {
-    fingerprint_finger_id_t results[MAX_FINGERPRINTS];
-    uint32_t n = MAX_FINGERPRINTS;
-    enumerate_2_0 enumerate = (enumerate_2_0) mDevice->enumerate;
-    int ret = enumerate(mDevice, results, &n);
-
-    if (ret == 0 && mClientCallback != nullptr) {
-        ALOGD("Got %d enumerated templates", n);
-        for (uint32_t i = 0; i < n; i++) {
-            const uint64_t devId = reinterpret_cast<uint64_t>(mDevice);
-            const auto& fp = results[i];
-            ALOGD("onEnumerate(fid=%d, gid=%d)", fp.fid, fp.gid);
-            if (!mClientCallback->onEnumerate(devId, fp.fid, fp.gid, n - i - 1).isOk()) {
-                ALOGE("failed to invoke fingerprint onEnumerate callback");
-            }
-        }
+    sp<IBiometricsFingerprintClientCallback> callback;
+    uint32_t gid;
+    bool validGroup;
+    {
+        std::lock_guard<std::mutex> lock(mClientCallbackMutex);
+        callback = mClientCallback;
+        gid = mActiveGid;
+        validGroup = mActiveGroupValid;
     }
-
-    return ErrorFilter(ret);
+    if (!mDevice || !mDevice->enumerate || !callback) return RequestStatus::SYS_EIO;
+    if (!validGroup) {
+        reportStorageError();
+        return RequestStatus::SYS_EINVAL;
+    }
+    fingerprint_finger_id_t results[MAX_FINGERPRINTS] = {};
+    uint32_t n = MAX_FINGERPRINTS;
+    enumerate_2_0 legacy = (enumerate_2_0)mDevice->enumerate;
+    const int ret = legacy(mDevice, results, &n);
+    ALOGD("legacy enumerate status=%d count=%u", ret, n);
+    const uint64_t devId = reinterpret_cast<uint64_t>(mDevice);
+    const int result = smartisan::emitEnumeration(ret, results, n, MAX_FINGERPRINTS,
+            validGroup, gid, [&](uint32_t fid, uint32_t group, uint32_t remaining) {
+                return callback->onEnumerate(devId, fid, group, remaining).isOk();
+            });
+    if (result) {
+        ALOGE("enumeration failed: %d", result);
+        reportStorageError();
+    }
+    else if (!n) ALOGD("empty enumeration completed");
+    return ErrorFilter(result);
 }
 
 Return<RequestStatus> BiometricsFingerprint::remove(uint32_t gid, uint32_t fid) {
+    if (!mDevice || !mDevice->remove) return RequestStatus::SYS_EIO;
+    if (!activeGroupMatches(gid)) {
+        reportStorageError();
+        return RequestStatus::SYS_EINVAL;
+    }
     return ErrorFilter(mDevice->remove(mDevice, gid, fid));
 }
 
 Return<RequestStatus> BiometricsFingerprint::setActiveGroup(uint32_t gid,
         const hidl_string& storePath) {
+    {
+        std::lock_guard<std::mutex> lock(mClientCallbackMutex);
+        mActiveGroupValid = false;
+    }
     if (storePath.size() >= PATH_MAX || storePath.size() <= 0) {
         ALOGE("Bad path length: %zd", storePath.size());
         return RequestStatus::SYS_EINVAL;
     }
-    if (access(storePath.c_str(), W_OK)) {
+    const std::string requested(storePath.c_str(), storePath.size());
+    const auto paths = smartisan::storagePaths(gid);
+    if (requested != paths.legacy && requested != paths.vendor) {
+        ALOGE("Invalid fingerprint storage path for requested group");
         return RequestStatus::SYS_EINVAL;
     }
-
-    return ErrorFilter(mDevice->set_active_group(mDevice, gid,
-                                                    storePath.c_str()));
+    // vold prepares these directories as Android AID_SYSTEM (1000), mode 0700.
+    constexpr uid_t kSystemUid = 1000;
+    constexpr gid_t kSystemGid = 1000;
+    const auto legacy = smartisan::inspectStorageDirectory(paths.legacy, kSystemUid, kSystemGid);
+    const auto vendor = smartisan::inspectStorageDirectory(paths.vendor, kSystemUid, kSystemGid);
+    const auto selected = smartisan::chooseStorage(paths, requested, legacy, vendor);
+    if (selected == smartisan::StorageChoice::Reject) {
+        ALOGE("Fingerprint storage unavailable/ambiguous (legacy=%d vendor=%d)",
+                static_cast<int>(legacy), static_cast<int>(vendor));
+        return RequestStatus::SYS_EINVAL;
+    }
+    const bool useVendor = selected == smartisan::StorageChoice::Vendor;
+    ALOGI("Fingerprint storage selected: %s", useVendor ? "vendor_de" : "legacy");
+    const auto& path = useVendor ? paths.vendor : paths.legacy;
+    if (!mDevice || !mDevice->set_active_group) return RequestStatus::SYS_EIO;
+    const int ret = mDevice->set_active_group(mDevice, gid, path.c_str());
+    if (ret == 0) {
+        std::lock_guard<std::mutex> lock(mClientCallbackMutex);
+        mActiveGid = gid;
+        mActiveGroupValid = true;
+    }
+    return ErrorFilter(ret);
 }
 
 Return<RequestStatus> BiometricsFingerprint::authenticate(uint64_t operationId,
         uint32_t gid) {
+    if (!mDevice || !mDevice->authenticate) return RequestStatus::SYS_EIO;
+    if (!activeGroupMatches(gid)) {
+        reportStorageError();
+        return RequestStatus::SYS_EINVAL;
+    }
     return ErrorFilter(mDevice->authenticate(mDevice, operationId, gid));
 }
 
@@ -296,6 +374,13 @@ void BiometricsFingerprint::notify(const fingerprint_msg_t *msg) {
         return;
     }
     const uint64_t devId = reinterpret_cast<uint64_t>(thisPtr->mDevice);
+    const auto reportMismatch = [&]() {
+        ALOGE("Fingerprint callback did not match active group");
+        if (!thisPtr->mClientCallback->onError(devId,
+                FingerprintError::ERROR_UNABLE_TO_PROCESS, 0).isOk()) {
+            ALOGE("failed to report fingerprint group mismatch");
+        }
+    };
     switch (msg->type) {
         case FINGERPRINT_ERROR: {
                 int32_t vendorCode = 0;
@@ -317,6 +402,8 @@ void BiometricsFingerprint::notify(const fingerprint_msg_t *msg) {
             }
             break;
         case FINGERPRINT_TEMPLATE_ENROLLING:
+            if (!thisPtr->mActiveGroupValid ||
+                    msg->data.enroll.finger.gid != thisPtr->mActiveGid) { reportMismatch(); break; }
             ALOGD("onEnrollResult(fid=%d, gid=%d, rem=%d)",
                 msg->data.enroll.finger.fid,
                 msg->data.enroll.finger.gid,
@@ -329,6 +416,8 @@ void BiometricsFingerprint::notify(const fingerprint_msg_t *msg) {
             }
             break;
         case FINGERPRINT_TEMPLATE_REMOVED:
+            if (!thisPtr->mActiveGroupValid ||
+                    msg->data.removed.finger.gid != thisPtr->mActiveGid) { reportMismatch(); break; }
             ALOGD("onRemove(fid=%d, gid=%d, rem=%d)",
                 msg->data.removed.finger.fid,
                 msg->data.removed.finger.gid,
@@ -341,6 +430,9 @@ void BiometricsFingerprint::notify(const fingerprint_msg_t *msg) {
             }
             break;
         case FINGERPRINT_AUTHENTICATED:
+            if (!thisPtr->mActiveGroupValid ||
+                    (msg->data.authenticated.finger.fid != 0 &&
+                     msg->data.authenticated.finger.gid != thisPtr->mActiveGid)) { reportMismatch(); break; }
             if (msg->data.authenticated.finger.fid != 0) {
                 ALOGD("onAuthenticated(fid=%d, gid=%d)",
                     msg->data.authenticated.finger.fid,

@@ -62,6 +62,8 @@ public:
     Return<RequestStatus> authenticate(uint64_t operationId, uint32_t gid) override;
 
 private:
+    void reportStorageError();
+    bool activeGroupMatches(uint32_t gid);
     static fingerprint_device_t* openHal();
     static void notify(const fingerprint_msg_t *msg); /* Static callback for legacy HAL implementation */
     static Return<RequestStatus> ErrorFilter(int32_t error);
@@ -71,6 +73,8 @@ private:
 
     std::mutex mClientCallbackMutex;
     sp<IBiometricsFingerprintClientCallback> mClientCallback;
+    uint32_t mActiveGid = 0;
+    bool mActiveGroupValid = false;
     fingerprint_device_t *mDevice;
 };
 

@@ -1,0 +1,15 @@
+# The legacy Qualcomm early-boot script is the sole writer of these
+# read-only properties before the Android system server starts. Keep the
+# permission scoped to the two exact property labels, not default_prop.
+type vendor_smartisan_alarm_boot_prop, property_type;
+type vendor_smartisan_gpu_freq_prop, property_type;
+
+set_prop(qti_init_shell, vendor_smartisan_alarm_boot_prop)
+set_prop(qti_init_shell, vendor_smartisan_gpu_freq_prop)
+
+# LineageSystemServer.coreAppsOnly() and the vendor time daemon read the
+# legacy alarm boot mode. Neither is allowed to set the property here.
+get_prop(system_server, vendor_smartisan_alarm_boot_prop)
+get_prop(time_daemon, vendor_smartisan_alarm_boot_prop)
+
+get_prop(poweroffalarm_app, vendor_smartisan_alarm_boot_prop)

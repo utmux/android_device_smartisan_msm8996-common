@@ -29,6 +29,28 @@
 
 export PATH=/vendor/bin
 
+# The alarm mode is read once by LineageSystemServer during startup.
+# /persist is already mounted by the fs action; run this part before zygote.
+set_alarm_boot_property()
+{
+    boot_reason=`cat /proc/sys/kernel/boot_reason`
+    reboot_reason=`getprop ro.boot.alarmboot`
+    if [ "$boot_reason" = "3" ] || [ "$reboot_reason" = "true" ]; then
+        power_off_alarm_file=`cat /persist/alarm/powerOffAlarmSet` || return $?
+        if [ "$power_off_alarm_file" = "1" ]; then
+            setprop ro.alarm_boot true || return $?
+            setprop debug.sf.nobootanimation 1
+        fi
+    else
+        setprop ro.alarm_boot false
+    fi
+}
+
+if [ "$1" = "--alarm-only" ]; then
+    set_alarm_boot_property
+    exit $?
+fi
+
 # Set platform variables
 if [ -f /sys/devices/soc0/hw_platform ]; then
     soc_hwplatform=`cat /sys/devices/soc0/hw_platform` 2> /dev/null
@@ -523,19 +545,6 @@ then
             set_perms $file/msm_fb_persist_mode system.graphics 0664
         fi
     done
-fi
-
-boot_reason=`cat /proc/sys/kernel/boot_reason`
-reboot_reason=`getprop ro.boot.alarmboot`
-power_off_alarm_file=`cat /persist/alarm/powerOffAlarmSet`
-if [ "$boot_reason" = "3" ] || [ "$reboot_reason" = "true" ]; then
-    if [ "$power_off_alarm_file" = "1" ]
-    then
-        setprop ro.alarm_boot true
-        setprop debug.sf.nobootanimation 1
-    fi
-else
-    setprop ro.alarm_boot false
 fi
 
 # copy GPU frequencies to system property

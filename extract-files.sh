@@ -73,6 +73,12 @@ for rel in vendor/bin/hw/vendor.qti.hardware.perf@1.0-service vendor/lib/libqti-
     fi
 done
 
+# Colombo's kernel does not implement core_ctl/min_cpus. Keep the pinned
+# OP3 resource file intact at extraction, then advertise only this capability.
+if [ "$DEVICE" = "colombo" ] && [ -f "$BLOB_ROOT/vendor/etc/perf/targetresourceconfigs.xml" ]; then
+    python3 "$MY_DIR/patch-perf-resource.py" "$BLOB_ROOT/vendor/etc/perf/targetresourceconfigs.xml"
+fi
+
 # Camera
 sed -i 's|/data/misc/camera|/data/vendor/qcam|g' $BLOB_ROOT/vendor/bin/mm-qcamera-daemon
 sed -i 's|/data/misc/camera|/data/vendor/qcam|g' $BLOB_ROOT/vendor/lib/libmmcamera2_cpp_module.so
@@ -95,5 +101,12 @@ sed -i 's|/data/misc/camera|/data/vendor/qcam|g' $BLOB_ROOT/vendor/lib/libmmcame
 sed -i 's|/data/misc/camera|/data/vendor/qcam|g' $BLOB_ROOT/vendor/lib/libmmcamera_tuning.so
 
 # Fingerprint
+# The M1L's secure-storage listener probes parent existence with opendir,
+# although Android Q vendor DE parents intentionally allow traversal only.
+# Patch only the pinned AArch64 mkdir-p probe, not genuine directory reads.
+if [ "$DEVICE" = "colombo" ] && [ -f "$BLOB_ROOT/vendor/lib64/libdrmfs.so" ]; then
+    python3 "$MY_DIR/patch-fpc-libdrmfs.py" "$BLOB_ROOT/vendor/lib64/libdrmfs.so"
+fi
+
 sed -i 's|\x00fpc_fingerprint\x00|\x00fingerprint\x00\x00\x00\x00\x00|' $BLOB_ROOT/vendor/lib64/hw/fingerprint.fpc.so
 sed -i 's|\x00gxfingerprint\x00|\x00fingerprint\x00\x00\x00|' $BLOB_ROOT/vendor/lib64/hw/fingerprint.goodix.so

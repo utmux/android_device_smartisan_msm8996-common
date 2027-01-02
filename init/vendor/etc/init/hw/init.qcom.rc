@@ -189,6 +189,9 @@ on post-fs
 
 # msm specific files that need to be created on /data
 on post-fs-data
+    # Publish the legacy alarm-boot property before zygote/system_server.
+    exec u:r:qti_init_shell:s0 -- /vendor/bin/init.qcom.early_boot.sh --alarm-only
+
     mkdir /data/vendor/misc 01771 system system
 
     # Create directory used by display clients

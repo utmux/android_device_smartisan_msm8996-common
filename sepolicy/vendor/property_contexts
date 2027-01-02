@@ -1,2 +1,6 @@
 # Legacy Smartisan QSEE daemon and hardware TEE HALs use this exact name.
 sys.listeners.registered u:object_r:vendor_tee_listener_prop:s0 exact string
+
+# Exact legacy properties supplied by init.qcom.early_boot.sh.
+ro.alarm_boot u:object_r:vendor_smartisan_alarm_boot_prop:s0 exact bool
+ro.gpu.available_frequencies u:object_r:vendor_smartisan_gpu_freq_prop:s0 exact string
