@@ -35,6 +35,13 @@ CLEAN_VENDOR=true
 
 SRC=$1
 SRC_QC=$2
+SRC_PERF=$3
+
+if [ -z "$SRC_PERF" ]; then
+    echo "Pass the SHA-pinned OP3 perf source as argument 3 (PKQ1.181203.001)." >&2
+    exit 1
+fi
+command -v patchelf >/dev/null || { echo "patchelf required for OP3 perf ABI fixups" >&2; exit 1; }
 
 if [ -z "$SRC" ]; then
     SRC=adb
@@ -45,6 +52,7 @@ setup_vendor "$DEVICE_COMMON" "$VENDOR" "$MK_ROOT" true "$CLEAN_VENDOR"
 
 extract "$MY_DIR"/proprietary-files.txt "$SRC" "$SECTION"
 extract "$MY_DIR"/proprietary-files-qc.txt "$SRC_QC" "$SECTION"
+extract "$MY_DIR"/proprietary-files-perf-op3.txt "$SRC_PERF" "$SECTION"
 
 if [ -s "$MY_DIR"/../$DEVICE/proprietary-files.txt ]; then
     # Reinitialize the helper for device
@@ -56,6 +64,14 @@ fi
 "$MY_DIR"/setup-makefiles.sh
 
 BLOB_ROOT="$MK_ROOT"/vendor/"$VENDOR"/"$DEVICE_COMMON"/proprietary
+
+# Android Q uses a separate vendor copy of the HIDL IPerf 1.0 interface.
+for rel in vendor/bin/hw/vendor.qti.hardware.perf@1.0-service vendor/lib/libqti-perfd-client.so vendor/lib/libqti-perfd.so vendor/lib64/libqti-perfd-client.so vendor/lib64/libqti-perfd.so; do
+    blob="$BLOB_ROOT/$rel"
+    if [ -f "$blob" ] && patchelf --print-needed "$blob" | grep -Fxq "vendor.qti.hardware.perf@1.0.so"; then
+        patchelf --replace-needed "vendor.qti.hardware.perf@1.0.so" "vendor.qti.hardware.perf@1.0_vendor.so" "$blob"
+    fi
+done
 
 # Camera
 sed -i 's|/data/misc/camera|/data/vendor/qcam|g' $BLOB_ROOT/vendor/bin/mm-qcamera-daemon

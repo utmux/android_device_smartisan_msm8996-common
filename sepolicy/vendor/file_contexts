@@ -11,3 +11,7 @@
 
 # Legacy Smartisan camera daemon/HAL socket and private data directory.
 /data/vendor/qcam(/.*)? u:object_r:vendor_camera_data_file:s0
+
+# Existing thermal-engine socket class, limited to the two legacy perfd paths.
+/dev/socket/thermal-perfd-send-client             u:object_r:thermal_socket:s0
+/dev/socket/thermal-perfd-recv-client             u:object_r:thermal_socket:s0

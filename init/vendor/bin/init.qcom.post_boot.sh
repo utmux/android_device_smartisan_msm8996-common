@@ -2857,12 +2857,16 @@ case "$target" in
     "msm8996")
         # disable thermal bcl hotplug to switch governor
         echo 0 > /sys/module/msm_thermal/core_control/enabled
-        echo -n disable > /sys/devices/soc/soc:qcom,bcl/mode
-        bcl_hotplug_mask=`cat /sys/devices/soc/soc:qcom,bcl/hotplug_mask`
-        echo 0 > /sys/devices/soc/soc:qcom,bcl/hotplug_mask
-        bcl_soc_hotplug_mask=`cat /sys/devices/soc/soc:qcom,bcl/hotplug_soc_mask`
-        echo 0 > /sys/devices/soc/soc:qcom,bcl/hotplug_soc_mask
-        echo -n enable > /sys/devices/soc/soc:qcom,bcl/mode
+        # Preserve kernel BCL mode and hotplug masks on colombo. These legacy
+        # transitions are rejected on this build; do not grant a protection bypass.
+        if [ "$(getprop ro.build.product)" != "colombo" ]; then
+            echo -n disable > /sys/devices/soc/soc:qcom,bcl/mode
+            bcl_hotplug_mask=`cat /sys/devices/soc/soc:qcom,bcl/hotplug_mask`
+            echo 0 > /sys/devices/soc/soc:qcom,bcl/hotplug_mask
+            bcl_soc_hotplug_mask=`cat /sys/devices/soc/soc:qcom,bcl/hotplug_soc_mask`
+            echo 0 > /sys/devices/soc/soc:qcom,bcl/hotplug_soc_mask
+            echo -n enable > /sys/devices/soc/soc:qcom,bcl/mode
+        fi
         # set sync wakee policy tunable
         echo 1 > /proc/sys/kernel/sched_prefer_sync_wakee_to_waker
         # configure governor settings for little cluster
@@ -2897,10 +2901,12 @@ case "$target" in
         echo 1 > /sys/devices/system/cpu/cpu2/cpufreq/interactive/ignore_hispeed_on_notif
         # re-enable thermal and BCL hotplug
         echo 1 > /sys/module/msm_thermal/core_control/enabled
-        echo -n disable > /sys/devices/soc/soc:qcom,bcl/mode
-        echo $bcl_hotplug_mask > /sys/devices/soc/soc:qcom,bcl/hotplug_mask
-        echo $bcl_soc_hotplug_mask > /sys/devices/soc/soc:qcom,bcl/hotplug_soc_mask
-        echo -n enable > /sys/devices/soc/soc:qcom,bcl/mode
+        if [ "$(getprop ro.build.product)" != "colombo" ]; then
+            echo -n disable > /sys/devices/soc/soc:qcom,bcl/mode
+            echo $bcl_hotplug_mask > /sys/devices/soc/soc:qcom,bcl/hotplug_mask
+            echo $bcl_soc_hotplug_mask > /sys/devices/soc/soc:qcom,bcl/hotplug_soc_mask
+            echo -n enable > /sys/devices/soc/soc:qcom,bcl/mode
+        fi
         # input boost configuration
         echo "0:1324800 2:1324800" > /sys/module/cpu_boost/parameters/input_boost_freq
         echo 40 > /sys/module/cpu_boost/parameters/input_boost_ms
@@ -3394,7 +3400,7 @@ case "$target" in
         start mpdecision
     ;;
     "msm8916")
-        setprop sys.post_boot.parsed 1
+        setprop vendor.post_boot.parsed 1
 
         if [ -f /sys/devices/soc0/soc_id ]; then
            soc_id=`cat /sys/devices/soc0/soc_id`
@@ -3412,13 +3418,13 @@ case "$target" in
         esac
     ;;
     "msm8909")
-        setprop sys.post_boot.parsed 1
+        setprop vendor.post_boot.parsed 1
     ;;
     "msm8952")
-        setprop sys.post_boot.parsed 1
+        setprop vendor.post_boot.parsed 1
     ;;
     "msm8937" | "msm8953")
-        setprop sys.post_boot.parsed 1
+        setprop vendor.post_boot.parsed 1
 
         low_ram_enable=`getprop ro.config.low_ram`
 
@@ -3431,7 +3437,7 @@ case "$target" in
         echo 512 > /sys/block/mmcblk0/bdi/read_ahead_kb
     ;;
     "msm8994" | "msm8992" | "msm8996" | "msm8998" | "sdm660" | "apq8098_latv" | "sdm845")
-        setprop sys.post_boot.parsed 1
+        setprop vendor.post_boot.parsed 1
     ;;
     "apq8084")
         rm /data/system/perfd/default_values

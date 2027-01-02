@@ -47,11 +47,8 @@ on init
     write /sys/module/qpnp_rtc/parameters/poweron_alarm 1
 
 on post-fs-data
-    mkdir /data/tombstones 0771 system system
-    mkdir /tombstones/modem 0771 system system
-    mkdir /tombstones/lpass 0771 system system
-    mkdir /tombstones/wcnss 0771 system system
-    mkdir /tombstones/dsps 0771 system system
+    # /data/tombstones is created by platform init.
+    # Vendor diagnostic storage is under /data/vendor/{tombstones,ramdump}.
     mkdir /persist/data/sfs 0700 system system
     mkdir /persist/data/tz 0700 system system
     mkdir /persist/qti_fp 0700 system system
@@ -62,7 +59,6 @@ on post-fs-data
     start sensors
     mkdir /data/misc/dts 0770 media audio
     mkdir /data/misc/seemp 0700 system system
-    mkdir /data/usf 0700 system system
     mkdir /data/misc/tloc/ 0700 system drmrpc
     mkdir /data/misc/qvr 0770 system system
     mkdir /data/misc/audio_pp 0771 media audio
@@ -184,14 +180,7 @@ on property:init.svc.per_mgr=running
 on property:sys.shutdown.requested=*
     stop per_proxy
 
-service mdm_launcher /system/bin/sh init.mdm.sh
-     class core
-     oneshot
-
-service mdm_helper /system/bin/mdm_helper
-     class core
-     group root system
-     disabled
+# MSM integrated modem: the external MDM helper is not installed.
 ## Allow usb charging to be disabled peristently
 #on property:persist.usb.chgdisabled=1
 #    write /sys/class/power_supply/battery/charging_enabled 0
@@ -271,11 +260,7 @@ service time_daemon /vendor/bin/time_daemon
    user root
    group root
 
-service prx_calib /system/bin/sh /system/bin/qcom.sensorscal.sh 5
-   class late_start
-   user root
-   group root
-   oneshot
+# Legacy qcom.sensorscal.sh is not installed; sensors use the HAL.
 
 service adsprpcd /vendor/bin/adsprpcd
    class main
@@ -288,68 +273,7 @@ service audiod /vendor/bin/audiod
    group system
 
 
-service usf_tester /vendor/bin/usf_tester
-    user system
-    group system inet
-    disabled
-    oneshot
-
-service usf_epos /vendor/bin/usf_epos
-    class main
-    user system
-    group system inet
-    disabled
-    oneshot
-
-service usf_gesture /vendor/bin/usf_gesture
-    user system
-    group system inet
-    disabled
-    oneshot
-
-service usf_sync_gesture /vendor/bin/usf_sync_gesture
-    user system
-    group system inet audio
-    disabled
-    oneshot
-
-service usf_p2p /vendor/bin/usf_p2p
-    user system
-    group system inet
-    disabled
-    oneshot
-
-service usf_hovering /vendor/bin/usf_hovering
-    user system
-    group system inet
-    disabled
-    oneshot
-
-service usf_proximity /vendor/bin/usf_proximity
-    class late_start
-    user system
-    group system inet audio
-
-service usf_pairing /vendor/bin/usf_pairing
-    user system
-    group system inet
-    disabled
-    oneshot
-
-service usf_sw_calib /vendor/bin/usf_sw_calib
-    user system
-    group system inet
-    disabled
-    oneshot
-
-service usf-post-boot /vendor/bin/sh /system/etc/usf_post_boot.sh
-    class late_start
-    user root
-    disabled
-    oneshot
-
-on property:init.svc.bootanim=stopped
-    start usf-post-boot
+# Legacy Ultrasound Framework executables and post-boot script are not installed.
 
 service imsqmidaemon /vendor/bin/imsqmidaemon
     class main

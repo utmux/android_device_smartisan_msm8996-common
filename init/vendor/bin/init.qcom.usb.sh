@@ -111,7 +111,10 @@ fi
 #
 baseband=`getprop ro.baseband`
 
-echo 1  > /sys/class/android_usb/f_mass_storage/lun/nofua
+# Keep USB storage write durability on colombo; do not ignore FUA.
+if [ "$(getprop ro.build.product)" != "colombo" ]; then
+    echo 1  > /sys/class/android_usb/f_mass_storage/lun/nofua
+fi
 usb_config=`getprop persist.sys.usb.config`
 case "$usb_config" in
     "" | "adb") #USB persist config not set, select default configuration
@@ -216,8 +219,10 @@ if [ -d /config/usb_gadget ]; then
 		;;
 	"msm8996")
 		setprop sys.usb.controller "6a00000.dwc3"
-		echo 131072 > /sys/module/usb_f_mtp/parameters/mtp_tx_req_len
-		echo 131072 > /sys/module/usb_f_mtp/parameters/mtp_rx_req_len
+		if [ -e /sys/module/usb_f_mtp/parameters/mtp_tx_req_len ] && [ -e /sys/module/usb_f_mtp/parameters/mtp_rx_req_len ]; then
+			echo 131072 > /sys/module/usb_f_mtp/parameters/mtp_tx_req_len
+			echo 131072 > /sys/module/usb_f_mtp/parameters/mtp_rx_req_len
+		fi
 		;;
 	"msm8998" | "apq8098_latv")
 		setprop sys.usb.controller "a800000.dwc3"

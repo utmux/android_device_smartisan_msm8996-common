@@ -40,6 +40,7 @@ write_headers "surabaya colombo"
 
 write_makefiles "$MY_DIR"/proprietary-files.txt
 write_makefiles "$MY_DIR"/proprietary-files-qc.txt
+write_makefiles "$MY_DIR"/proprietary-files-perf-op3.txt
 
 # Finish
 write_footers
